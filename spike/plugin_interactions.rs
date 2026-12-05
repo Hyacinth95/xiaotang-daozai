@@ -101,6 +101,8 @@ pub(super) enum Call {
     Interaction { id: String, form: Values, outcome: InteractionOutcome, entry: Option<PinnedEntry> },
     Event(FocusFinished),
     HostEvent(EventName, Value),
+    #[cfg(windows)]
+    WriteResult { id: String, result: Value },
 }
 
 impl Call {
@@ -114,6 +116,11 @@ impl Call {
     #[cfg(windows)]
     pub(super) fn can_request_host_launch(&self) -> bool {
         matches!(self, Self::Action { .. })
+    }
+
+    #[cfg(windows)]
+    pub(super) fn write_action_id(&self) -> Option<&str> {
+        match self { Self::Action { id, .. } => Some(id), _ => None }
     }
 
     pub(super) fn host_event_id(&self, name: EventName) -> Option<&str> {
@@ -132,6 +139,11 @@ impl Call {
             }
             Self::Interaction { id, form, outcome, .. } => {
                 input["action"] = json!({ "id": id, "form": form, "interaction": outcome });
+                "JSON.stringify(action(__input))"
+            }
+            #[cfg(windows)]
+            Self::WriteResult { id, result } => {
+                input["action"] = json!({ "id": id, "form": {}, "lastWrite": result });
                 "JSON.stringify(action(__input))"
             }
             Self::Event(event) => {
@@ -930,6 +942,7 @@ impl LocalPlugins {
         } else {
             let entry = self.interactions.entry_for(id).cloned();
             self.interactions.calls.entry(id.to_owned()).or_default().push_back(Call::Action { id: action, form, entry });
+            ctx.request_repaint();
         }
         true
     }

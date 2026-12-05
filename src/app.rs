@@ -3259,6 +3259,10 @@ impl App {
             .min(canvas_repaint.unwrap_or(std::time::Duration::MAX))
             .min(pinned_repaint.unwrap_or(std::time::Duration::MAX));
         #[cfg(feature="sdk-js")]
+        let repaint_after = if self.plugins.has_pending_action() {
+            repaint_after.min(Duration::from_millis(35))
+        } else { repaint_after };
+        #[cfg(feature="sdk-js")]
         let repaint_after=if pet_visible {
             repaint_after.min(self.pet.body_frame_delay().unwrap_or(std::time::Duration::MAX))
         } else { repaint_after };
